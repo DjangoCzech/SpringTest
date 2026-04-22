@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Todo API Demo</title>
+    <style>
+        :root {
+            --bg: #f4efe6;
+            --panel: #fffaf2;
+            --ink: #1f2430;
+            --accent: #1f7a8c;
+            --accent-2: #ef8354;
+            --ok: #2a9d8f;
+            --muted: #6b7280;
+            --danger: #b42318;
+            --ring: rgba(31, 122, 140, 0.25);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            color: var(--ink);
+            background:
+                radial-gradient(circle at 5% 10%, #fdeccd 0, transparent 35%),
+                radial-gradient(circle at 95% 0%, #d3ecef 0, transparent 30%),
+                var(--bg);
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 960px;
+            margin: 2rem auto;
+            padding: 0 1rem 2rem;
+        }
+
+        .hero {
+            background: linear-gradient(120deg, #1f7a8c, #136f63 60%, #0f4c5c);
+            color: #fff;
+            border-radius: 16px;
+            padding: 1.5rem;
+            box-shadow: 0 12px 24px rgba(15, 76, 92, 0.2);
+        }
+
+        .hero h1 {
+            margin: 0 0 0.5rem;
+            font-size: clamp(1.4rem, 2.5vw, 2rem);
+        }
+
+        .hero p {
+            margin: 0;
+            opacity: 0.95;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .panel {
+            background: var(--panel);
+            border: 1px solid #ece4d9;
+            border-radius: 14px;
+            padding: 1rem;
+            box-shadow: 0 6px 18px rgba(17, 24, 39, 0.06);
+        }
+
+        h2 {
+            margin-top: 0;
+            font-size: 1.1rem;
+        }
+
+        form {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        input[type="text"] {
+            flex: 1 1 220px;
+            padding: 0.65rem 0.75rem;
+            border: 1px solid #c9c2b8;
+            border-radius: 10px;
+            background: #fff;
+            outline: none;
+        }
+
+        input[type="text"]:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 4px var(--ring);
+        }
+
+        button {
+            border: 0;
+            border-radius: 10px;
+            padding: 0.65rem 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .primary { background: var(--accent); color: #fff; }
+        .secondary { background: #e9ecef; color: #1f2937; }
+        .danger { background: #fde2e1; color: var(--danger); }
+        .done { background: #d5f3ed; color: #0f766e; }
+
+        .toolbar {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.75rem;
+        }
+
+        .list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            gap: 0.6rem;
+        }
+
+        .item {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 0.6rem;
+            align-items: center;
+            border: 1px solid #e6ded2;
+            border-radius: 10px;
+            padding: 0.65rem;
+            background: #fff;
+        }
+
+        .title {
+            font-weight: 600;
+        }
+
+        .meta {
+            color: var(--muted);
+            font-size: 0.88rem;
+            margin-top: 0.2rem;
+        }
+
+        .actions {
+            display: flex;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        pre {
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 0.8rem;
+            border-radius: 10px;
+            overflow: auto;
+            min-height: 140px;
+        }
+
+        .status {
+            margin-top: 0.6rem;
+            color: var(--muted);
+            min-height: 1.2rem;
+        }
+
+        .ok { color: var(--ok); }
+        .error { color: var(--danger); }
+    </style>
+</head>
+<body>
+<div class="container">
+    <section class="hero">
+        <h1>Todo API Demo (Spring Boot)</h1>
+        <p>Po startu aplikace se nacitaji ukazkova data. Na teto strance muzete pracovat s REST API bez Postmana.</p>
+    </section>
+
+    <section class="grid">
+        <article class="panel">
+            <h2>Vytvorit novy ukol</h2>
+            <form id="create-form">
+                <input id="title-input" type="text" placeholder="Napriklad: Vysvetlit @MockBean" required>
+                <button class="primary" type="submit">Vytvorit</button>
+            </form>
+            <p id="status" class="status"></p>
+        </article>
+
+        <article class="panel">
+            <h2>Rucni API volani</h2>
+            <div class="toolbar">
+                <button id="refresh-btn" class="secondary" type="button">GET /api/todos</button>
+            </div>
+            <pre id="json-output">[]</pre>
+        </article>
+    </section>
+
+    <section class="panel" style="margin-top: 1rem;">
+        <h2>Seznam ukolu</h2>
+        <ul id="todo-list" class="list"></ul>
+    </section>
+</div>
+
+<script>
+    const apiBase = "/api/todos";
+    const listEl = document.getElementById("todo-list");
+    const outputEl = document.getElementById("json-output");
+    const statusEl = document.getElementById("status");
+    const formEl = document.getElementById("create-form");
+    const titleInputEl = document.getElementById("title-input");
+    const refreshBtnEl = document.getElementById("refresh-btn");
+
+    async function request(url, options = {}) {
+        const response = await fetch(url, {
+            headers: { "Content-Type": "application/json" },
+            ...options
+        });
+
+        if (response.status === 204) {
+            return null;
+        }
+
+        const contentType = response.headers.get("content-type") || "";
+        const body = contentType.includes("application/json") ? await response.json() : await response.text();
+
+        if (!response.ok) {
+            const message = typeof body === "string" ? body : JSON.stringify(body);
+            throw new Error(message);
+        }
+
+        return body;
+    }
+
+    function showStatus(message, type = "ok") {
+        statusEl.textContent = message;
+        statusEl.className = `status ${type}`;
+    }
+
+    function renderList(todos) {
+        listEl.innerHTML = "";
+
+        if (!todos.length) {
+            listEl.innerHTML = '<li class="item"><div><div class="title">Zatim zadne ukoly</div></div></li>';
+            return;
+        }
+
+        for (const todo of todos) {
+            const li = document.createElement("li");
+            li.className = "item";
+
+            const left = document.createElement("div");
+            left.innerHTML = `
+                <div class="title">${escapeHtml(todo.title)}</div>
+                <div class="meta">ID: ${todo.id} | Stav: ${todo.done ? "hotovo" : "cekajici"}</div>
+            `;
+
+            const actions = document.createElement("div");
+            actions.className = "actions";
+
+            if (!todo.done) {
+                const doneBtn = document.createElement("button");
+                doneBtn.type = "button";
+                doneBtn.className = "done";
+                doneBtn.textContent = "Oznacit hotovo";
+                doneBtn.addEventListener("click", async () => {
+                    await request(`${apiBase}/${todo.id}/done`, { method: "PUT" });
+                    showStatus(`Ukol ${todo.id} byl oznacen jako hotovy.`);
+                    await loadTodos();
+                });
+                actions.appendChild(doneBtn);
+            }
+
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "danger";
+            delBtn.textContent = "Smazat";
+            delBtn.addEventListener("click", async () => {
+                await request(`${apiBase}/${todo.id}`, { method: "DELETE" });
+                showStatus(`Ukol ${todo.id} byl smazan.`);
+                await loadTodos();
+            });
+            actions.appendChild(delBtn);
+
+            li.appendChild(left);
+            li.appendChild(actions);
+            listEl.appendChild(li);
+        }
+    }
+
+    function escapeHtml(value) {
+        return String(value)
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#39;");
+    }
+
+    async function loadTodos() {
+        try {
+            const todos = await request(apiBase, { method: "GET" });
+            renderList(todos);
+            outputEl.textContent = JSON.stringify(todos, null, 2);
+        } catch (error) {
+            showStatus("Nacteni dat selhalo: " + error.message, "error");
+        }
+    }
+
+    formEl.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const title = titleInputEl.value.trim();
+
+        if (!title) {
+            showStatus("Nazev ukolu nesmi byt prazdny.", "error");
+            return;
+        }
+
+        try {
+            await request(apiBase, {
+                method: "POST",
+                body: JSON.stringify({ title })
+            });
+            titleInputEl.value = "";
+            showStatus("Ukol byl vytvoren.");
+            await loadTodos();
+        } catch (error) {
+            showStatus("Vytvoreni ukolu selhalo: " + error.message, "error");
+        }
+    });
+
+    refreshBtnEl.addEventListener("click", loadTodos);
+
+    loadTodos();
+</script>
+</body>
+</html>
